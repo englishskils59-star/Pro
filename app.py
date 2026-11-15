@@ -60,6 +60,19 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+from auth_ui import authenticate, account_sidebar, session_watch
+from access_control import can, require, PAGES, wrap_business_functions
+authenticate()
+wrap_business_functions(globals())
+session_watch()
+
+# Preview is now available only within an authenticated session when enabled.
+
+if raw_st.query_params.get("portal") == "preview":
+    from portal_design import render_portal_preview
+    render_portal_preview()
+    raw_st.stop()
+
 # ═══════════════════════════════════════════════════════════════════
 # GLOBAL CSS
 # ═══════════════════════════════════════════════════════════════════
@@ -465,6 +478,8 @@ def merge_candidates(df: pd.DataFrame, n_merges: int) -> pd.DataFrame:
 
 
 def refresh_after_name_merges():
+    require("data.modify")
+    require("admin.manage")
     """Re-apply the approved merges and rebuild everything — once for the whole batch."""
     with st.spinner("🔄 تطبيق التوحيد وإعادة بناء التحليلات..."):
         st.session_state["classified_df"] = apply_all_merges(st.session_state["classified_df"])
@@ -481,6 +496,8 @@ def refresh_after_name_merges():
 
 
 def reclassify_and_save():
+    require("data.modify")
+    require("admin.manage")
     """Re-run classification on the loaded data (after rule/merge changes),
     re-apply manual overrides, rebuild everything and persist."""
     master = st.session_state["classified_df"]
@@ -501,6 +518,8 @@ def reclassify_and_save():
 
 
 def run_full_pipeline(raw_df: pd.DataFrame, uploaded_file=None):
+    require("data.import")
+    require("data.modify")
     with st.spinner("🔄 تنظيف البيانات..."):
         clean = clean_dataframe(raw_df)
         clean = apply_all_merges(clean)      # المحافظات ← العملاء ← المناديب
@@ -550,6 +569,11 @@ def run_full_pipeline(raw_df: pd.DataFrame, uploaded_file=None):
 # AUTO-LOAD SAVED DATA ON FIRST RUN
 # ═══════════════════════════════════════════════════════════════════
 
+if not any(can('page.view',p) for p in PAGES) and not can('admin.manage'):
+    language_switcher();document_locale();account_sidebar()
+    st.warning(tr('لا توجد صفحات مصرح بها لحسابك. تواصل مع المسؤول.'))
+    st.stop()
+
 if not st.session_state["processing_done"] and not st.session_state["storage_loaded"]:
     st.session_state["storage_loaded"] = True
     if has_saved_data():
@@ -573,18 +597,20 @@ with st.sidebar:
     document_locale()
     st.markdown("---")
 
-    page = st.radio("Navigation", options=[
-        "استيراد بيانات الزيارات",
-        "تصنيف العملاء",
-        "تحليلات العملاء",
-        "أداء المندوبين",
-        "لوحة التحكم التنفيذية",
-        "خطة المتابعة",
-        "المنافسون",
-        "عميل 360",
-        "جودة البيانات والمحرك",
-        "الإعدادات",
-    ], label_visibility="collapsed")
+    _allowed_pages = [label for pid,(label,_) in PAGES.items() if can('page.view',pid)]
+    import auth_store as _auth_store
+    if _auth_store.enabled() and can('admin.manage'):
+        _allowed_pages.append('إدارة المستخدمين والصلاحيات')
+    if not _allowed_pages:
+        st.warning(tr('لا توجد صفحات مصرح بها لحسابك. تواصل مع المسؤول.'))
+        account_sidebar()
+        st.stop()
+    if st.session_state.get('auth_navigation') not in _allowed_pages:
+        st.session_state.pop('auth_navigation',None)
+    page = st.radio("Navigation", options=_allowed_pages, label_visibility="collapsed", key="auth_navigation")
+    _page_id = next((pid for pid,(label,_) in PAGES.items() if label==page),'admin')
+    st.session_state['_auth_page'] = _page_id
+    require('admin.manage' if _page_id=='admin' else 'page.view', None if _page_id=='admin' else _page_id)
 
     st.markdown("---")
 
@@ -641,6 +667,13 @@ with st.sidebar:
 # PAGE 1 — IMPORT VISIT DATA
 # ═══════════════════════════════════════════════════════════════════
 
+account_sidebar()
+
+if page == 'إدارة المستخدمين والصلاحيات':
+    from admin_users import render_admin
+    render_admin()
+    st.stop()
+
 if page == "استيراد بيانات الزيارات":
     page_banner("استيراد بيانات الزيارات", "IMPORT VISIT DATA — رفع ملف Excel وتشغيل محرك التصنيف", PAGE_ACCENT["upload"])
 
@@ -696,7 +729,7 @@ if page == "استيراد بيانات الزيارات":
 
             st.markdown("<br>", unsafe_allow_html=True)
             if is_valid:
-                if st.button("🚀 تشغيل التصنيف وحفظ البيانات", use_container_width=True):
+                if can("data.import") and can("data.modify") and st.button("🚀 تشغيل التصنيف وحفظ البيانات", use_container_width=True):
                     uploaded.seek(0)
                     run_full_pipeline(raw_df, uploaded_file=uploaded)
                     st.success("✅ تم التصنيف والحفظ! يمكنك الآن التنقل بين الصفحات.")
@@ -2158,7 +2191,7 @@ elif page == "جودة البيانات والمحرك":
         _auto = st.checkbox("حذف التكرارات المطابقة تلقائياً عند رفع أي ملف جديد",
                             value=get_auto_dedup(), key="dup_auto",
                             help="بدون هذا الخيار سترجع التكرارات مع كل رفعة جديدة")
-        if _auto != get_auto_dedup():
+        if can("admin.manage") and can("data.modify") and _auto != get_auto_dedup():
             set_auto_dedup(_auto)
             st.success("✅ تم حفظ الإعداد")
 

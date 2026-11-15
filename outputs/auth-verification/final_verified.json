@@ -1,0 +1,7 @@
+{
+  "liveLogin": true,
+  "documentLocale": true,
+  "languageRetainsInputs": true,
+  "languagePersists": true,
+  "noUnauthenticatedBusinessData": true
+}

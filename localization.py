@@ -243,6 +243,34 @@ class LocalizedStreamlit:
         @functools.wraps(original)
         def render(*args,**kwargs):
             args=list(args)
+            # Session-aware authorization facade; no global Streamlit monkeypatch.
+            import auth_store
+            if auth_store.enabled():
+                from access_control import can
+                label=str(args[0] if args else kwargs.get('label',''))
+                if name=='download_button':
+                    if 'key' not in kwargs:
+                        frame=inspect.currentframe().f_back
+                        kwargs['key']=f'wdi:{Path(frame.f_code.co_filename).name}:{frame.f_lineno}'
+                    from secure_downloads import download_button
+                    data=args[1] if len(args)>1 else kwargs.pop('data',b'')
+                    filename=args[2] if len(args)>2 else kwargs.pop('file_name',None)
+                    kwargs.pop('label',None)
+                    return download_button(self._target,tr(label),data,file_name=filename,**kwargs)
+                if name=='file_uploader' and not (can('data.import') and can('data.modify')):
+                    return None
+                if name in {'button','form_submit_button','checkbox'}:
+                    read_buttons={'flt_apply','flt_reset','rp_gen','gen_monthly_report','run_agreement'}
+                    key=str(kwargs.get('key',''))
+                    admin_marker=any(w in label for w in ['حذف','دمج','توحيد','استرجاع','القاعدة','إضافة القاعدة','إعادة التصنيف','حفظ المسار'])
+                    page=_st.session_state.get('_auth_page','')
+                    read_only_label=any(w in label for w in ['اختبار الوصول','تحميل البيانات المحفوظة','إلغاء'])
+                    edit_button=(page in {'classify','settings','upload','quality'} and key not in read_buttons and not read_only_label and name in {'button','form_submit_button'})
+                    if (admin_marker and not can('admin.manage')) or (edit_button and not can('data.modify')):
+                        kwargs['disabled']=True
+                    if name=='checkbox' and key=='dup_auto' and not can('admin.manage'):
+                        kwargs['disabled']=True
+
             if name=='expander' and 'key' not in kwargs:
                 frame=inspect.currentframe().f_back
                 kwargs['key']=f'wdi:expander:{Path(frame.f_code.co_filename).name}:{frame.f_lineno}'

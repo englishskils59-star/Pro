@@ -961,5 +961,7 @@
   "(بدون اسم مندوب)": "(Unnamed Rep)",
   "صف ": "Row ",
   " يوم (خطر)": " days (at risk)",
-  "تشابه ": "Similarity "
+  "تشابه ": "Similarity ",
+  "إدارة المستخدمين والصلاحيات": "Users & permissions",
+  "لا توجد صفحات مصرح بها لحسابك. تواصل مع المسؤول.": "Your account has no permitted pages. Contact your administrator."
 }

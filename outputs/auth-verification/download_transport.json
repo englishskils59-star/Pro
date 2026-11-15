@@ -1,0 +1,8 @@
+{
+  "downloadProtocol": "blob",
+  "mediaAssets": [
+    "http://localhost:8501/static/media/SourceSansVF-Upright.ttf.BsWL4Kly.woff2",
+    "http://localhost:8501/media/ad0d79cfd0d36d263dfed04f1375bf24.png",
+    "http://localhost:8501/static/media/MaterialSymbols-Rounded.WDh_BksD.woff2"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "languages": true,
+  "directions": true,
+  "inputPreserved": true,
+  "preferencePersisted": true,
+  "roles": true,
+  "matrix": true,
+  "previewSubmission": true,
+  "mobileNoOverflow": true
+}

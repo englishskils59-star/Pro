@@ -1,0 +1,10 @@
+{
+  "managerNoForbiddenPages": true,
+  "crmNoAdmin": true,
+  "filtersIndependent": true,
+  "authenticatedExcelDownload": true,
+  "noMediaExportURL": true,
+  "logoutRefreshNeedsLogin": true,
+  "previewCannotBypass": true,
+  "guessedDownload404": true
+}

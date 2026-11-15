@@ -1,0 +1,57 @@
+{
+  "activated": true,
+  "accounts": [
+    {
+      "username": "admin",
+      "role": "Admin",
+      "active": 1,
+      "must_change": 1
+    }
+  ],
+  "temporary_password_saved_privately": true,
+  "must_change_before_data_access": true,
+  "qa_accounts_removed": true,
+  "all_sessions_revoked": true,
+  "tests_passed": 166,
+  "security_tests": 28,
+  "browser": {
+    "login_verified.json": {
+      "unauthenticatedNoData": true,
+      "firstPasswordChange": true,
+      "adminPage": true,
+      "logout": true
+    },
+    "roles_verified.json": {
+      "managerNoForbiddenPages": true,
+      "crmNoAdmin": true,
+      "filtersIndependent": true,
+      "authenticatedExcelDownload": true,
+      "noMediaExportURL": true,
+      "logoutRefreshNeedsLogin": true,
+      "previewCannotBypass": true,
+      "guessedDownload404": true
+    },
+    "denial_verified.json": {
+      "explicitExportDeny": true,
+      "forbiddenUploadHidden": true,
+      "adminMatrix": true,
+      "adminArabicEnglish": true
+    }
+  },
+  "business_files_unchanged": true,
+  "port": 8501,
+  "binding": "0.0.0.0",
+  "network_settings_unchanged": true,
+  "https_enabled": false,
+  "private_auth_database": "C:\\Users\\eslam.abdelhay\\AppData\\Local\\WDIAnalytics\\auth\\accounts.sqlite3",
+  "private_auth_backup": "C:\\Users\\eslam.abdelhay\\AppData\\Local\\WDIAnalytics\\auth\\backups\\accounts-20261115T112324.sqlite3",
+  "code_backup": "D:\\All pro\\Wadi project\\Wadi Visit\\backups\\auth-implementation-20261115T105445",
+  "final_login_verification": {
+    "liveLogin": true,
+    "documentLocale": true,
+    "languageRetainsInputs": true,
+    "languagePersists": true,
+    "noUnauthenticatedBusinessData": true
+  },
+  "business_files_unchanged_final": true
+}

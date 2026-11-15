@@ -1,0 +1,6 @@
+{
+  "unauthenticatedNoData": true,
+  "firstPasswordChange": true,
+  "adminPage": true,
+  "logout": true
+}
