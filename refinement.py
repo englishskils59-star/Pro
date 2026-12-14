@@ -125,6 +125,19 @@ def preview(blob, frame):
         accepted.append({ID:key, "Row Number":r["Row Number"], **{c:safe_str(r.get(c)) for c in FIELDS},
                          "Visit Date":str(r["Visit Date"])[:10], "Before":r["Display Status"],
                          "Manual":r.get("Override Source") == "Manual", NEW:status, NOTE:note})
+    if accepted:
+        from transitions import conflicts
+        bad = conflicts(data, {lookup[e[ID]]:e[NEW] for e in accepted})
+        if bad:
+            user = acl.principal() or {}
+            admin = user.get("role") == "Admin" and acl.can("admin.manage")
+            positions = {item[ID]:n for n,item in edits}
+            for e in accepted:
+                if lookup[e[ID]] in bad:
+                    if not admin or not e[NOTE].strip():
+                        errors.append((positions[e[ID]], "transition"))
+                    else:
+                        e["Admin exception"] = True
     return accepted, errors
 
 def root():
@@ -191,7 +204,9 @@ def persist(frame, edits, username, now, paths):
                              **{c:edit[c] for c in ("Customer Name","Visit Date","Sales Rep Name")}})
     combined = pd.concat([old[~old.Key.isin(remove)], pd.DataFrame(replacements)], ignore_index=True)
     db._df_to_parquet(db._as_text(combined), paths["overrides"])
-    changed, _ = db.apply_saved_overrides(frame)
+    from transitions import operational
+    changed = operational(frame, frame)
+    lookup = {k:i for i,k in ids(changed).items()}
     for edit in edits:
         row = changed.loc[lookup[edit[ID]]]
         if row["Display Status"] != edit[NEW] or row["Override Source"] != "Manual" or now not in row["Classification Reason"]:
@@ -275,13 +290,16 @@ def render(frame, lang):
                     [len(frame),len(edits)+len(errors),len(edits),len(errors)]):
                     col.metric(label, value)
                 if errors:
-                    reasons = {"invalid":t("تصنيف أو ملاحظة غير صالحين","Invalid decision or note"),
+                    reasons = {"transition":t("انتقال مخالف يتطلب حساب Admin وسببًا في Reviewer Notes","Restricted transition requires Admin and a reason in Reviewer Notes"),
+                               "invalid":t("تصنيف أو ملاحظة غير صالحين","Invalid decision or note"),
                                "identity":t("معرف مكرر أو غير مطابق","Duplicate or unknown ID"),
                                "stale":t("بيانات متغيرة أو إصدار قديم","Changed record or stale export")}
                     st.error(t("صحح الصفوف التالية قبل الاعتماد.", "Correct these rows before applying."))
                     st.dataframe(pd.DataFrame([(n,reasons[e]) for n,e in errors], columns=["Excel Row","Issue"]), hide_index=True)
                 if edits:
                     show(edits, t)
+                    if any(e.get("Admin exception") for e in edits):
+                        st.warning(t("تتضمن الدفعة استثناءً إداريًا من قواعد الانتقال سيُسجّل مع السبب.", "An Admin transition exception will be recorded with its reason."))
                     if any(e["Manual"] for e in edits):
                         st.warning(t("تشمل الدفعة اعتمادات يدوية سابقة ستُستبدل.", "This batch replaces existing manual approvals."))
                     if not errors and st.button(t("اعتماد وحفظ التصحيحات","Approve and save corrections"), type="primary", key=digest(edits)):

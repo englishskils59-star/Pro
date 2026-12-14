@@ -528,7 +528,7 @@ def classify_note(note: str, is_first_appearance: bool = False) -> dict:
             "confidence":confidence,"score":score,"matched_keywords":list(keywords),"reason":reason})
 
 
-def classify_dataframe(df: pd.DataFrame, *, preserve_manual: bool = False, reference_records=None) -> pd.DataFrame:
+def classify_dataframe(df: pd.DataFrame, *, preserve_manual: bool = False, reference_records=None, apply_manual=None) -> pd.DataFrame:
     """Keep the existing output schema and original fields.
 
     Default is rules-only, as in the original upload/reclassify call chain; the
@@ -582,14 +582,19 @@ def classify_dataframe(df: pd.DataFrame, *, preserve_manual: bool = False, refer
         from classification_policy import trusted_references
         df = apply_supplier_references(df, trusted_references(reference_records), _COMPETITOR)
     from classification_policy import apply_history_and_default
-    return apply_history_and_default(df, reference_records)
+    if apply_manual is not None:
+        df, _ = apply_manual(df)
+    df = apply_history_and_default(df, reference_records)
+    from transitions import walk
+    walk(df, reference_records)
+    return df
 
 
 # ═══════════════════════════════════════════════════════════════════
 # CUSTOMER JOURNEY TRACKER
 # ═══════════════════════════════════════════════════════════════════
 
-def build_customer_journey(classified_df: pd.DataFrame) -> pd.DataFrame:
+def build_customer_journey(classified_df: pd.DataFrame, history=None) -> pd.DataFrame:
     """
     For each unique customer, build a journey summary:
         Customer Name, First Visit Date, Last Visit Date,
@@ -634,6 +639,10 @@ def build_customer_journey(classified_df: pd.DataFrame) -> pd.DataFrame:
     out["Latest Status"] = decisive["Display Status"].str.strip()
     out["Latest Confidence"] = (decisive["Confidence Score"]
                                 if "Confidence Score" in decisive.columns else 0.0)
+
+    if history is not None and not fallback.empty:
+        from transitions import carry_missed
+        carry_missed(out, fallback, history)
 
     # ── attributes taken from the customer's most recent visit ──
     latest = last_any.set_index("Customer Name")
@@ -680,7 +689,7 @@ def get_rules_dataframe() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def final_status_per_customer(classified_df: pd.DataFrame) -> pd.DataFrame:
+def final_status_per_customer(classified_df: pd.DataFrame, history=None) -> pd.DataFrame:
     """
     One row per customer = his last visit that carries a REAL status.
     Customers whose visits are all No Meeting / Unclassified fall back
@@ -688,8 +697,13 @@ def final_status_per_customer(classified_df: pd.DataFrame) -> pd.DataFrame:
     """
     if classified_df.empty or "Display Status" not in classified_df.columns:
         return classified_df.copy()
-    df = classified_df.sort_values("Visit Date", ascending=True)
+    df = classified_df.sort_values("Visit Date", ascending=True, kind="stable")
     real = df[~df["Display Status"].isin(NON_STATUS)]
     only_non = df[~df["Customer Name"].isin(real["Customer Name"])]
-    combined = pd.concat([real, only_non], ignore_index=True).sort_values("Visit Date")
+    if history is not None and not only_non.empty:
+        from transitions import prior_rows
+        earlier = prior_rows(only_non.groupby("Customer Name",sort=False).tail(1), history)
+        if not earlier.empty:
+            only_non = pd.concat([only_non[~only_non["Customer Name"].isin(earlier["Customer Name"])],earlier])
+    combined = pd.concat([real, only_non], ignore_index=True).sort_values("Visit Date",kind="stable")
     return combined.groupby("Customer Name", as_index=False).tail(1).reset_index(drop=True)

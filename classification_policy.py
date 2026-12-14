@@ -64,7 +64,7 @@ def trusted_references(refs):
     reasons = refs.get('Classification Reason', pd.Series('',index=refs.index)).fillna('').astype(str)
     basis = refs.get('Classification Basis', pd.Series('',index=refs.index)).fillna('')
     manual = refs.get('Override Source', pd.Series('',index=refs.index)).eq('Manual')
-    fallback = basis.isin(['History','DefaultTarget','SupplierReference']) | reasons.str.contains('مستهدف افتراضي|حالة تاريخية موثوقة|تعامل من موزع مثبت بالسجلات',regex=True)
+    fallback = basis.isin(['History','DefaultTarget','SupplierReference','Transition']) | reasons.str.contains('مستهدف افتراضي|حالة تاريخية موثوقة|تعامل من موزع مثبت بالسجلات',regex=True)
     return refs[~fallback | manual]
 
 

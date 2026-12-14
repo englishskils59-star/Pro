@@ -1,0 +1,16 @@
+{
+  "file_name": "last_upload.xlsx",
+  "total_records": 14120,
+  "unique_customers": 4161,
+  "unique_reps": 19,
+  "date_range_start": "2024-02-21",
+  "date_range_end": "2026-12-28",
+  "override_count": 2812,
+  "last_saved": "2026-12-14 11:24:56",
+  "override_key_version": 2,
+  "classification_engine_version": "context-rules-5-operational-followup",
+  "classification_definitions_version": "owner-approved-2026-10-26-operational-followup",
+  "classification_activated_at": "2026-10-26T09:31:45.394879+03:00",
+  "approved_review_count": 250,
+  "released_manual_unclassified_count": 9
+}

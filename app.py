@@ -15,6 +15,7 @@ from utils import (
     basic_stats, fmt_number, fmt_pct, STATUS_COLORS, REQUIRED_COLUMNS,
     find_name_merge_candidates,
 )
+from transitions import operational
 from classification_engine import (
     classify_dataframe, build_customer_journey,
     customers_not_visited, get_rules_dataframe,
@@ -430,7 +431,7 @@ def get_view() -> dict:
         with st.spinner("📅 تطبيق فلتر الفترة..."):
             d = pd.to_datetime(master["Visit Date"], errors="coerce")
             dfv = master[(d >= rng[0]) & (d <= rng[1])].copy()
-            journey = build_customer_journey(dfv)
+            journey = build_customer_journey(dfv, history=master)
             rep_kpi, rep_figs = sales_rep_kpi(dfv, journey)
             analytics = customer_analytics_summary(dfv, journey)
             exec_data = executive_dashboard_data(dfv, journey, rep_kpi)
@@ -502,8 +503,7 @@ def reclassify_and_save():
     re-apply manual overrides, rebuild everything and persist."""
     master = st.session_state["classified_df"]
     with st.spinner("🧠 إعادة التصنيف..."):
-        reclassified = classify_dataframe(master, reference_records=load_classification_references())
-        reclassified, _ = apply_saved_overrides(reclassified)
+        reclassified = operational(master, load_classification_references())
         st.session_state["classified_df"] = reclassified
     with st.spinner("📖 إعادة بناء رحلة العميل..."):
         st.session_state["journey_df"] = build_customer_journey(reclassified)
@@ -529,10 +529,10 @@ def run_full_pipeline(raw_df: pd.DataFrame, uploaded_file=None):
                 st.info(translated(''.join([tr('🧹 تم حذف '), f'{len(dropped):,}', tr(' زيارة مكررة تماماً أثناء الرفع (يمكن إيقاف ذلك من تبويب «التكرارات»)')])))
         st.session_state["clean_df"] = clean
     with st.spinner("🧠 تصنيف الزيارات..."):
-        classified = classify_dataframe(clean, reference_records=load_classification_references())
+        classified = operational(clean, load_classification_references())
         # Re-apply saved manual classifications (matched by visit key,
         # so they survive re-uploads of updated files)
-        classified, n_overrides = apply_saved_overrides(classified)
+        n_overrides = int(classified["Override Source"].eq("Manual").sum())
         if n_overrides:
             st.info(translated(''.join([tr('✏️ تم تطبيق '), f'{n_overrides:,}', tr(' تصنيف يدوي محفوظ على البيانات الجديدة')])))
         st.session_state["classified_df"] = classified
@@ -576,6 +576,8 @@ if not any(can('page.view',p) for p in PAGES) and not can('admin.manage'):
 
 from refinement import generation
 _revision = generation()
+if st.session_state.get("_transition_version") != 7:
+    st.session_state.update(processing_done=False, storage_loaded=False, _view_cache=None, _transition_version=7)
 if st.session_state.get("_ref_revision", _revision) != _revision:
     st.session_state.update(processing_done=False, storage_loaded=False, _view_cache=None)
 st.session_state["_ref_revision"] = _revision
@@ -849,7 +851,7 @@ elif page == "تصنيف العملاء":
         if view_mode == "👤 موقف نهائي لكل عميل":
             # Last REAL status per customer (No Meeting / Unclassified visits
             # don't overwrite the customer's previous classification)
-            final_df = final_status_per_customer(filtered)
+            final_df = final_status_per_customer(filtered, history=master_df)
             date_range = classified_df.groupby("Customer Name")["Visit Date"].agg(
                 First_Visit="min", Last_Visit="max"
             ).reset_index()

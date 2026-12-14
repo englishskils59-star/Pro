@@ -8,8 +8,8 @@ from classification_semantics import analyze
 from classification_refinements import refine, mask_nonfeed
 from classification_abstention import refine_abstentions
 
-ENGINE_VERSION = "context-rules-5-operational-followup"
-DEFINITIONS_VERSION = "owner-approved-2026-10-26-operational-followup"
+ENGINE_VERSION = "context-rules-6-transitions"
+DEFINITIONS_VERSION = "owner-approved-2026-12-14-transitions"
 SCORE_NOTE = "درجة قوة أدلة قواعد وليست احتمال صحة إحصائي"
 
 

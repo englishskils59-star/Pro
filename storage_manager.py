@@ -556,9 +556,17 @@ def import_overrides(
             "Manual Status":  new_status,
         })
 
-    # Save overrides to disk for persistence
+    # The legacy sheet has no audited exception reason. Route exceptions
+    # through the authenticated refinement workflow, including batch conflicts.
+    if applied_rows:
+        from transitions import conflicts
+        changes = {i:r["Manual Status"] for r in applied_rows for i in key_to_idx[r["Key"]]}
+        if conflicts(classified_df, changes):
+            return classified_df, 0, ["انتقال مخالف. استخدم تحسين التصنيف بحساب Admin واكتب سبب التجاوز في Reviewer Notes."]
     if applied_rows:
         _save_overrides(pd.DataFrame(applied_rows))
+        from transitions import operational
+        updated_df = operational(classified_df, classified_df)
 
     return updated_df, count_changed, errors
 
