@@ -712,6 +712,11 @@ def _apply_saved_overrides(classified_df: pd.DataFrame) -> tuple[pd.DataFrame, i
         for idx, k in data_keys.items():
             key_to_idx.setdefault(k, []).append(idx)
 
+        if overrides["Key"].astype(str).str.startswith("visit:").any():
+            from refinement import ids
+            identities = ids(updated)
+            for idx, uid in identities[~identities.duplicated(False)].items():
+                key_to_idx["visit:" + uid] = [idx]
         count = 0
         for _, row in overrides.iterrows():
             new_status = str(row["Manual Status"]).strip()
@@ -729,7 +734,7 @@ def _apply_saved_overrides(classified_df: pd.DataFrame) -> tuple[pd.DataFrame, i
                     if approved_at:
                         updated.at[idx, "Classification Reason"] += " | تاريخ الاعتماد: " + approved_at
                     if comment:
-                        updated.at[idx, "Classification Reason"] += " | توضيح صاحب البرنامج: " + comment
+                        updated.at[idx, "Classification Reason"] += " | ملاحظات المراجع: " + comment
                 count += 1
 
         return updated, count

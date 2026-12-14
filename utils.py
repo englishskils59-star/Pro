@@ -333,7 +333,8 @@ def find_similar_customers(df: pd.DataFrame) -> pd.DataFrame:
 # FILE LOADING
 # ═══════════════════════════════════════════════════════════════════
 
-def load_excel(uploaded_file):
+def load_excel(uploaded_file, *, source_rows=False):
+    header = 0
     try:
         df = pd.read_excel(uploaded_file, engine="openpyxl")
         df = df.rename(columns=COLUMN_ALIASES)
@@ -341,14 +342,19 @@ def load_excel(uploaded_file):
         # Auto-detect header row if columns are mostly unnamed
         unnamed_count = sum(1 for c in df.columns if "Unnamed" in str(c))
         if unnamed_count > len(df.columns) / 2:
+            header = 1
             df = pd.read_excel(uploaded_file, engine="openpyxl", header=1)
             df = df.rename(columns=COLUMN_ALIASES)
         unnamed_count = sum(1 for c in df.columns if "Unnamed" in str(c))
         if unnamed_count > len(df.columns) / 2:
+            header = 2
             df = pd.read_excel(uploaded_file, engine="openpyxl", header=2)
             df = df.rename(columns=COLUMN_ALIASES)
 
-        df = df.dropna(how="all").reset_index(drop=True)
+        df = df.dropna(how="all").copy()
+        if source_rows:
+            df["_source_row"] = df.index + header + 2
+        df = df.reset_index(drop=True)
         return df, ""
     except Exception as e:
         return None, f"Failed to read file: {e}"

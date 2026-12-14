@@ -242,7 +242,9 @@ def export_classification_results(classified_df: pd.DataFrame) -> bytes:
         "Raw Score", "Matched Keywords", "Classification Reason",
         "Governorate", "District", "Visit Notes",
     ]
-    df = classified_df.copy()
+    from refinement import prepare, style
+    df = prepare(classified_df)
+    export_cols = ["Row Number", *export_cols, "New Classification", "Reviewer Notes", "Visit ID", "Revision"]
 
     # Format dates
     if "Visit Date" in df.columns:
@@ -261,6 +263,7 @@ def export_classification_results(classified_df: pd.DataFrame) -> bytes:
 
     _write_df_to_sheet(ws, df, header_color=PRIMARY)
     _add_title_row(ws, f"WDI — Classification Results  |  {_timestamp()}", len(df.columns))
+    style(ws, list(df.columns))
 
     # Freeze panes below header title rows
     ws.freeze_panes = "A3"

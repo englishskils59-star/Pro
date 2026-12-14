@@ -574,6 +574,11 @@ if not any(can('page.view',p) for p in PAGES) and not can('admin.manage'):
     st.warning(tr('لا توجد صفحات مصرح بها لحسابك. تواصل مع المسؤول.'))
     st.stop()
 
+from refinement import generation
+_revision = generation()
+if st.session_state.get("_ref_revision", _revision) != _revision:
+    st.session_state.update(processing_done=False, storage_loaded=False, _view_cache=None)
+st.session_state["_ref_revision"] = _revision
 if not st.session_state["processing_done"] and not st.session_state["storage_loaded"]:
     st.session_state["storage_loaded"] = True
     if has_saved_data():
@@ -767,14 +772,18 @@ elif page == "تصنيف العملاء":
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5, tab6, refinement_tab = st.tabs([
         "📋 نتائج التصنيف",
         "🗺️ رحلة العميل",
         "✏️ تصنيف يدوي",
         "⚙️ قواعد الكلمات",
         "📥 تصدير",
         "🔗 توحيد الأسماء",
+        "تحسين التصنيف" if language() == "ar" else "Classification Refinement",
     ])
+    with refinement_tab:
+        from refinement import render
+        render(master_df, language())
 
     # ── Tab 1: Results ──
     with tab1:
